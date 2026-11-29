@@ -56,6 +56,71 @@ describe("routerAdmin authenticated option", () => {
   })
 })
 
+describe("routerAdmin dataKeys option", () => {
+  // Resolves once the host has stored a data key for code.
+  async function waitForDataKey(user, code) {
+    for (let i = 0; i < 50; i++) {
+      const enc = await user.get("shared").next("data_key").next(code)
+      if (enc) return enc
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    return null
+  }
+
+  test("shares a data key with each account that the account can decrypt", async () => {
+    const {holster, user, dir} = await createTestUser()
+    dirs.push(dir)
+
+    const pair = await holster.SEA.pair()
+    await user
+      .get("accounts")
+      .next("alice-code")
+      .put({pub: pair.pub, epub: pair.epub})
+
+    await new Promise(resolve => {
+      routerAdmin(holster, {
+        username: "testuser",
+        password: "testpassword",
+        dataKeys: true,
+        authenticated: resolve,
+      })
+    })
+
+    const enc = await waitForDataKey(user, "alice-code")
+    const secret = await holster.SEA.secret(user.is, pair)
+    const key = await holster.SEA.decrypt(enc, secret)
+    assert.equal(typeof key, "string")
+    assert.equal(Buffer.from(key, "base64").length, 32)
+  })
+
+  test("keeps an account's existing data key", async () => {
+    const {holster, user, dir} = await createTestUser()
+    dirs.push(dir)
+
+    const pair = await holster.SEA.pair()
+    await user
+      .get("accounts")
+      .next("bob-code")
+      .put({pub: pair.pub, epub: pair.epub})
+    const secret = await holster.SEA.secret(pair, user.is)
+    const existing = await holster.SEA.encrypt("existing-key", secret)
+    await user.get("shared").next("data_key").next("bob-code").put(existing)
+
+    await new Promise(resolve => {
+      routerAdmin(holster, {
+        username: "testuser",
+        password: "testpassword",
+        dataKeys: true,
+        authenticated: resolve,
+      })
+    })
+    await new Promise(resolve => setTimeout(resolve, 500))
+
+    const enc = await user.get("shared").next("data_key").next("bob-code")
+    assert.equal(await holster.SEA.decrypt(enc, secret), "existing-key")
+  })
+})
+
 test("cleanup", (t, done) => {
   const remaining = [...dirs]
   const next = err => {

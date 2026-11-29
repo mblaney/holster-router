@@ -12,7 +12,7 @@ Peer dependencies: `@mblaney/holster` and `express`.
 
 ```js
 import express from "express"
-import Holster from "@mblaney/holster/src/holster.js"
+import Holster from "@mblaney/holster"
 import routerAdmin from "@mblaney/holster-router"
 
 const username = "host"
@@ -52,27 +52,28 @@ app.listen(3000)
 
 `routerAdmin` accepts an options object as a second parameter:
 
-| Option                | Description                                                                                                                                                                                                                                               |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `username`            | Host account username (default: `host`)                                                                                                                                                                                                                   |
-| `password`            | Host account password (default: `password`)                                                                                                                                                                                                               |
-| `hostStorageLimit`    | Storage limit in MB written to `.user_limit.json` on startup (default: `1024`)                                                                                                                                                                            |
-| `appHost`             | Server URL used in email links and stored on account data (default: `http://localhost:3000`)                                                                                                                                                              |
-| `mailFrom`            | Sender address for outgoing email. If not set, email content is logged instead                                                                                                                                                                            |
-| `mailBcc`             | BCC address copied on outgoing login code request emails                                                                                                                                                                                                  |
-| `federatedHosts`      | Comma-separated list of other holster-router servers to check for duplicate login codes                                                                                                                                                                   |
-| `accountDefaults`     | An object merged into account data when an login code is claimed. Use this to set app-specific fields on new accounts (e.g. `{feeds: 10, subscribed: 0}`)                                                                                                 |
-| `signup`              | Enables `POST /signup` for direct, one-step account registration (default: disabled)                                                                                                                                                                      |
-| `availableLoginCodes` | Target size of the pool of login codes kept available for `/signup` (default: `10`)                                                                                                                                                                       |
-| `authenticated`       | Called once the host account has logged in. Use this to safely do your own setup against the host's Holster data (e.g. `holster.user()`) that would otherwise race the login                                                                              |
-| `shared`              | Namespaces under `shared/<namespace>/<code>` to re-encrypt when `POST /update-password` migrates an account to a new key pair (default: `["login_codes"]`). Add your own namespace here if your app writes other data under `shared/` keyed by login code |
+| Option                | Description                                                                                                                                                                                                                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`            | Host account username (default: `host`)                                                                                                                                                                                                                                                              |
+| `password`            | Host account password (default: `password`)                                                                                                                                                                                                                                                          |
+| `hostStorageLimit`    | Storage limit in MB written to `.user_limit.json` on startup (default: `1024`)                                                                                                                                                                                                                       |
+| `appHost`             | Server URL used in email links and stored on account data (default: `http://localhost:3000`)                                                                                                                                                                                                         |
+| `mailFrom`            | Sender address for outgoing email. If not set, email content is logged instead                                                                                                                                                                                                                       |
+| `mailBcc`             | BCC address copied on outgoing login code request emails                                                                                                                                                                                                                                             |
+| `federatedHosts`      | Comma-separated list of other holster-router servers to check for duplicate login codes                                                                                                                                                                                                              |
+| `accountDefaults`     | An object merged into account data when an login code is claimed. Use this to set app-specific fields on new accounts (e.g. `{feeds: 10, subscribed: 0}`)                                                                                                                                            |
+| `signup`              | Enables `POST /signup` for direct, one-step account registration (default: disabled)                                                                                                                                                                                                                 |
+| `availableLoginCodes` | Target size of the pool of login codes kept available for `/signup` (default: `10`)                                                                                                                                                                                                                  |
+| `authenticated`       | Called once the host account has logged in. Use this to safely do your own setup against the host's Holster data (e.g. `holster.user()`) that would otherwise race the login                                                                                                                         |
+| `shared`              | Namespaces under `shared/<namespace>/<code>` to re-encrypt when `POST /update-password` migrates an account to a new key pair (default: `["login_codes"]`). Add your own namespace here if your app writes other data under `shared/` keyed by login code                                            |
+| `dataKeys`            | Shares a random data key with each account under `shared/data_key/<code>`, encrypted for the account. Apps can encrypt an account's own data with it, using holster-browser's `useDataKey`, and it's re-shared on `POST /update-password` so that data survives a password reset (default: disabled) |
 
 ### Setup: creating a host account
 
 All account data is stored under a single host account in Holster. This account must be created before starting the server. Use the Node [REPL](https://nodejs.org/en/learn/command-line/how-to-use-the-nodejs-repl):
 
 ```js
-const {default: Holster} = await import("@mblaney/holster/src/holster.js")
+const {default: Holster} = await import("@mblaney/holster")
 const holster = Holster({port: 8765})
 const user = holster.user()
 user.create("host", "password", console.log)
@@ -130,6 +131,19 @@ These routes are mounted by `admin` and should be protected by mounting an auth 
 - `POST /private/update-storage-limit` — Updates the Holster storage limit for an account in `.user_limit.json`. Required: `code`, `limit` (MB).
 
 - `GET /private/performance` — Returns memory usage and process info.
+
+#### Calling private routes
+
+Private routes take a JSON body and, with the `basicAuth` middleware from the Usage section, the host account's credentials. For example, to create two login codes for the `admin` account:
+
+```sh
+curl -i -H 'Content-Type: application/json' \
+  -u <username>:<password> \
+  -d '{"code": "admin", "count": 2}' \
+  localhost:3000/private/create-login-codes
+```
+
+`<username>` and `<password>` are the host account credentials passed to `routerAdmin`. The other private routes are called the same way with their own parameters - use your app's own mount path if it isn't `/private`, and drop `-d` for `GET /private/performance`.
 
 ### Email
 

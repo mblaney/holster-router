@@ -45,7 +45,6 @@ async function startTestRouter(
   t,
   {
     holster,
-    user,
     loginCodes = new Map(),
     mail = createMailStub(),
     accountDefaults = {},
@@ -90,9 +89,9 @@ async function signedBody(
 
 describe("/signup", () => {
   test("responds without consuming a code when signup is disabled", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
-    const {url} = await startTestRouter(t, {holster, user, opts: {}})
+    const {url} = await startTestRouter(t, {holster, opts: {}})
 
     const res = await post(url, "/signup", await signedBody(holster))
     assert.equal(res.status, 403)
@@ -100,13 +99,12 @@ describe("/signup", () => {
   })
 
   test("returns 400 and leaves the pool untouched on invalid input", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes()
     const [code] = loginCodes.keys()
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -125,11 +123,10 @@ describe("/signup", () => {
   })
 
   test("returns 503 when the pool is empty", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       opts: {signup: true},
     })
 
@@ -138,12 +135,11 @@ describe("/signup", () => {
   })
 
   test("does not hand out the admin code", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = new Map([["admin", {code: "admin", owner: ""}]])
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -159,7 +155,6 @@ describe("/signup", () => {
     const [code] = loginCodes.keys()
     const {url, mail} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -178,12 +173,11 @@ describe("/signup", () => {
   })
 
   test("concurrent requests can't both claim the same code", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes()
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -205,12 +199,11 @@ describe("/signup", () => {
   })
 
   test("rate limits repeated attempts from the same caller", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes(10)
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -228,12 +221,11 @@ describe("/signup", () => {
   })
 
   test("rejects a request signed by a different key than the one claimed", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes()
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -246,12 +238,11 @@ describe("/signup", () => {
   })
 
   test("rejects a signed request whose timestamp has expired", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes()
     const {url} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {signup: true},
     })
@@ -267,9 +258,9 @@ describe("/signup", () => {
 
 describe("/request-login-code", () => {
   test("requests a login code for a valid email", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
-    const {url, mail} = await startTestRouter(t, {holster, user})
+    const {url, mail} = await startTestRouter(t, {holster})
 
     const res = await post(url, "/request-login-code", {
       email: "alice@example.com",
@@ -280,9 +271,9 @@ describe("/request-login-code", () => {
   })
 
   test("rate limits repeated requests for the same email", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
-    const {url, mail} = await startTestRouter(t, {holster, user})
+    const {url, mail} = await startTestRouter(t, {holster})
 
     const first = await post(url, "/request-login-code", {
       email: "alice@example.com",
@@ -297,9 +288,9 @@ describe("/request-login-code", () => {
   })
 
   test("rate limits repeated requests from the same caller, even for different emails", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
-    const {url, mail} = await startTestRouter(t, {holster, user})
+    const {url, mail} = await startTestRouter(t, {holster})
 
     const statuses = []
     for (let i = 0; i < 6; i++) {
@@ -315,9 +306,9 @@ describe("/request-login-code", () => {
 
 describe("/verify-login-code", () => {
   test("returns 404 for an unknown code", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
-    const {url} = await startTestRouter(t, {holster, user})
+    const {url} = await startTestRouter(t, {holster})
 
     const res = await post(url, "/verify-login-code", {
       code: "missing",
@@ -327,11 +318,11 @@ describe("/verify-login-code", () => {
   })
 
   test("returns 400 and leaves the code claimable on invalid input", async t => {
-    const {holster, user, dir} = await createTestUser()
+    const {holster, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes()
     const [code] = loginCodes.keys()
-    const {url} = await startTestRouter(t, {holster, user, loginCodes})
+    const {url} = await startTestRouter(t, {holster, loginCodes})
 
     const bad = await post(url, "/verify-login-code", {
       code,
@@ -354,7 +345,7 @@ describe("/verify-login-code", () => {
     dirs.push(dir)
     const loginCodes = createLoginCodes()
     const [code] = loginCodes.keys()
-    const {url, mail} = await startTestRouter(t, {holster, user, loginCodes})
+    const {url, mail} = await startTestRouter(t, {holster, loginCodes})
 
     const body = await signedBody(holster)
     const res = await post(url, "/verify-login-code", {code, ...body})
@@ -390,7 +381,7 @@ describe("/update-password", () => {
     const {holster, user, dir} = await createTestUser()
     dirs.push(dir)
     const loginCodes = createLoginCodes()
-    const {url, mail} = await startTestRouter(t, {holster, user, loginCodes})
+    const {url, mail} = await startTestRouter(t, {holster, loginCodes})
 
     const {code, pub, epub} = await registerAndValidate(
       holster,
@@ -448,7 +439,6 @@ describe("/update-password", () => {
     const loginCodes = createLoginCodes()
     const {url, mail} = await startTestRouter(t, {
       holster,
-      user,
       loginCodes,
       opts: {shared: ["login_codes", "pending_subdomains"]},
     })
@@ -494,6 +484,49 @@ describe("/update-password", () => {
       await holster.SEA.decrypt(sharedEnc, newSecret),
       "pending-request",
     )
+  })
+
+  test("also re-shares the account's data key when opts.dataKeys is set", async t => {
+    const {holster, user, dir} = await createTestUser()
+    dirs.push(dir)
+    const loginCodes = createLoginCodes()
+    const {url, mail} = await startTestRouter(t, {
+      holster,
+      loginCodes,
+      opts: {dataKeys: true},
+    })
+
+    const {code, pub, epub} = await registerAndValidate(
+      holster,
+      url,
+      mail,
+      loginCodes,
+      "alice",
+    )
+
+    // A data key is stored directly under the code, not as a set.
+    const oldSecret = await holster.SEA.secret({pub, epub}, user.is)
+    const enc = await holster.SEA.encrypt("data-key", oldSecret)
+    await user.get("shared").next("data_key").next(code).put(enc)
+
+    const reset = await requestReset(url, mail, code, "alice@example.com")
+    const newPair = await holster.SEA.pair()
+    const newBody = await signedBody(holster, {username: "alice-new"}, newPair)
+    await post(url, "/update-password", {
+      code,
+      reset,
+      pub: newBody.pub,
+      epub: newBody.epub,
+      username: "alice",
+      name: "Alice",
+    })
+
+    const sharedEnc = await user.get("shared").next("data_key").next(code)
+    const newSecret = await holster.SEA.secret(
+      {pub: newBody.pub, epub: newBody.epub},
+      user.is,
+    )
+    assert.equal(await holster.SEA.decrypt(sharedEnc, newSecret), "data-key")
   })
 })
 

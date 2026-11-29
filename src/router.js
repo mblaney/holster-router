@@ -526,10 +526,14 @@ export function createRouter(holster, loginCodes, mail, accountDefaults, opts) {
 
             // A Holster password update is a migration from an old public
             // key on the account to a new public key provided in the request.
+            // The data key is re-shared too, so the account's data stays
+            // readable with its new keys.
+            const shared = opts.shared ?? ["login_codes"]
+            const namespaces = opts.dataKeys ? [...shared, "data_key"] : shared
             await reshareOnMigration(
               user,
               holster,
-              opts.shared ?? ["login_codes"],
+              namespaces,
               code,
               account,
               data,

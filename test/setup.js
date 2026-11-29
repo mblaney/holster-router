@@ -1,6 +1,5 @@
 import {Server} from "mock-socket"
 import Holster from "@mblaney/holster/src/holster.js"
-import {createLoginCodes} from "../src/utils.js"
 
 // Each createTestUser call gets its own isolated server on a unique port so
 // tests that run concurrently don't share state.
